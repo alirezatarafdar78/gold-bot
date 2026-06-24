@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>قیمت لحظه‌ای طلا (XAU/USD)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Tahoma, Arial, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    color: #f0f0f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 { font-size: 20px; color: #ffd700; margin-bottom: 5px; }
+  .sub { color: #aaa; font-size: 13px; margin-bottom: 25px; }
+  .card {
+    background: #0f3460;
+    border-radius: 16px;
+    padding: 30px;
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  .price {
+    font-size: 42px;
+    font-weight: bold;
+    color: #ffd700;
+    margin: 10px 0;
+  }
+  .unit { color: #ccc; font-size: 14px; }
+  .time { color: #888; font-size: 12px; margin-top: 10px; }
+  button {
+    margin-top: 20px;
+    background: #ffd700;
+    color: #1a1a2e;
+    border: none;
+    padding: 14px 30px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    width: 100%;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.6; }
+  .history {
+    width: 100%;
+    max-width: 380px;
+    margin-top: 25px;
+  }
+  .history h2 { font-size: 15px; color: #ffd700; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px; text-align: center; border-bottom: 1px solid #2a3f5f; }
+  th { color: #ffd700; }
+  .error { color: #ff6b6b; font-size: 13px; margin-top: 10px; }
+  .loading { color: #aaa; font-size: 13px; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<h1>💰 قیمت لحظه‌ای طلا</h1>
+<div class="sub">XAU/USD — اونس جهانی</div>
+
+<div class="card">
+  <div class="price" id="price">در حال دریافت...</div>
+  <div class="unit">دلار آمریکا / اونس</div>
+  <div class="time" id="time"></div>
+  <button id="updateBtn" onclick="fetchPrice()">🔄 بروزرسانی قیمت</button>
+  <div class="error" id="error"></div>
+</div>
+
+<div class="history">
+  <h2>📜 تاریخچه قیمت‌ها</h2>
+  <table>
+    <thead>
+      <tr><th>تاریخ و ساعت</th><th>قیمت (USD)</th></tr>
+    </thead>
+    <tbody id="historyBody">
+      <tr><td colspan="2">در حال بارگذاری...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+function toFa(num) {
+  return Number(num).toLocaleString('en-US');
+}
+
+function toFaDate(isoStr) {
+  const d = new Date(isoStr);
+  return d.toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' });
+}
+
+async function fetchPrice() {
+  const btn = document.getElementById('updateBtn');
+  const errorBox = document.getElementById('error');
+  btn.disabled = true;
+  btn.textContent = '⏳ در حال بروزرسانی...';
+  errorBox.textContent = '';
+  try {
+    const res = await fetch('/api/price');
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('price').textContent = '$' + toFa(data.price);
+      document.getElementById('time').textContent = 'آخرین بروزرسانی: ' + toFaDate(data.time_utc);
+      loadHistory();
+    } else {
+      errorBox.textContent = data.error || 'خطا در دریافت قیمت';
+    }
+  } catch (e) {
+    errorBox.textContent = 'خطا در ارتباط با سرور';
+  }
+  btn.disabled = false;
+  btn.textContent = '🔄 بروزرسانی قیمت';
+}
+
+async function loadHistory() {
+  const body = document.getElementById('historyBody');
+  try {
+    const res = await fetch('/api/history');
+    const data = await res.json();
+    if (data.ok && data.history.length > 0) {
+      body.innerHTML = data.history.map(row =>
+        `<tr><td>${toFaDate(row.recorded_at)}</td><td>$${toFa(row.price)}</td></tr>`
+      ).join('');
+    } else {
+      body.innerHTML = '<tr><td colspan="2">هنوز تاریخچه‌ای ثبت نشده</td></tr>';
+    }
+  } catch (e) {
+    body.innerHTML = '<tr><td colspan="2">خطا در دریافت تاریخچه</td></tr>';
+  }
+}
+
+// در باز شدن صفحه، خودکار یک‌بار قیمت رو بگیر
+fetchPrice();
+</script>
+
+</body>
+</html>
